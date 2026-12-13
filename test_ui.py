@@ -7,7 +7,7 @@ class ScreenTest(unittest.TestCase):
         r=app.tk.Tk()
         r.withdraw()
         try:
-            ui=app.Helper(r); ui.live.set(False)
+            ui=app.Helper(r); ui.live.set(False); ui.arrows.set(False)
             with patch('app.desktop',return_value=(parse('검9 검10 검11 주8'),[])):
                 ui.capture()
             self.assertEqual(len(ui.steps),3)
@@ -82,6 +82,10 @@ class ScreenTest(unittest.TestCase):
                     with patch('app.scan',return_value=(parse(h),b)):
                         for _ in range(3):ui.observe(None)
             self.assertEqual(ui.h,parse('빨3 파3 검3'))
+            self.assertEqual(len(ui.steps),1)
+            self.assertEqual(ui.steps.moves[0][:4],('검3',(),parse('검4 검5 검6 검7'),True))
+            ui.quick.set(False)
+            ui.calculate()
             self.assertEqual(len(ui.steps),3)
         finally:root.destroy()
     def test_resize_lists(self):
@@ -105,4 +109,54 @@ class ScreenTest(unittest.TestCase):
                 sizes()
                 self.assertEqual(root.winfo_height(),1100)
             self.assertEqual(sizes(),large)
+        finally:root.destroy()
+
+
+    def test_persistent_step_guide(self):
+        root=app.tk.Tk()
+        root.withdraw()
+        try:
+            ui=app.Helper(root)
+            self.assertFalse(ui.guiding())
+            ui.load(parse('검9 검10 검11 주8'),[])
+            rect=(10,10,1700,990,99)
+            ui.guide_rect=rect
+            ui.mine=ui.pending=True
+            with patch.object(ui.guide,'show',return_value=True) as arrow, patch.object(ui.guide,'notice') as notice, patch('app.bounds',return_value=(0,0,1684,945)):
+                ui.observed=(parse('검9 검10 검11 주8'),[('?',)])
+                ui.draw_move(None,rect,[(-1,'검9',440,705,82)])
+                self.assertEqual(arrow.call_args.args[-1],'1/3')
+                ui.auto.set(False)
+                ui.mark(1)
+                ui.refresh_guide()
+                self.assertEqual(notice.call_args.args[1],'2/3')
+                with patch('app.turn',return_value=True),patch('app.scan',return_value=(ui.h,[])):
+                    ui.observe(None)
+                    ui.observe(None)
+                self.assertEqual(ui.done,1)
+                ui.draw_move(None,rect,[])
+                self.assertIn('검정 10',notice.call_args.args[2])
+                ui.observed=(parse('검10 검11 주8'),[('검9',)])
+                ui.draw_move(None,rect,[(0,'검9',500,200,82),(-1,'검10',500,705,82)])
+                self.assertEqual(arrow.call_args.args[-1],'2/3')
+                ui.mark(0)
+                ui.refresh_guide()
+                self.assertEqual(notice.call_args.args[1],'1/3')
+                ui.mark(3)
+                self.assertFalse(ui.guiding())
+        finally:root.destroy()
+
+    def test_guide_with_manual_input(self):
+        root=app.tk.Tk()
+        root.withdraw()
+        try:
+            ui=app.Helper(root)
+            ui.live.set(False)
+            ui.auto.set(False)
+            ui.load(parse('검9 검10 검11 주8'),[])
+            with patch('app.frame',return_value=(None,(0,0,1690,985,99))),patch('app.scan',return_value=(ui.h,[])),patch('app.bounds',return_value=(0,0,1684,945)),patch.object(ui.guide,'show',return_value=False),patch.object(ui.guide,'notice') as notice:
+                ui.watch()
+                self.assertEqual(notice.call_args.args[1],'1/3')
+                ui.image_mode=True
+                self.assertFalse(ui.guiding())
         finally:root.destroy()

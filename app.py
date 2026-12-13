@@ -4,13 +4,15 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 from PIL import ImageGrab
 import winsound
+from guide import Guide, adjusted, describe, repair, locate
+from vision import bounds
 from vision import turn, scan, readfile, cv, np
 from solver import parse, solve, plan, key, Counter, flat, group_score
 
 win=ct.windll.user32
 win.SetProcessDPIAware()
 
-def frame():
+def frame(with_rect=False):
     rects=[]
     @ct.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
     def find(hwnd,_):
@@ -19,12 +21,13 @@ def frame():
         if s.value.lower().startswith('rummikub') and win.IsWindowVisible(hwnd) and not win.IsIconic(hwnd):
             r=wt.RECT()
             win.GetWindowRect(hwnd,ct.byref(r))
-            if r.right-r.left>350:rects.append((r.left,r.top,r.right,r.bottom))
+            if r.right-r.left>350:rects.append((r.left,r.top,r.right,r.bottom,hwnd))
         return True
     win.EnumWindows(find,0)
     if not rects: raise ValueError('Rummikub 창을 열고 최소화를 해제하세요.')
-    img=ImageGrab.grab(bbox=rects[0],all_screens=True)
-    return cv.cvtColor(np.asarray(img),cv.COLOR_RGB2BGR)
+    img=ImageGrab.grab(bbox=rects[0][:4],all_screens=True)
+    pixels=cv.cvtColor(np.asarray(img),cv.COLOR_RGB2BGR)
+    return (pixels,rects[0]) if with_rect else pixels
 
 def desktop(allow_empty=False):
     return scan(frame(),allow_empty)
@@ -101,7 +104,15 @@ class Helper:
         self.edit_frames.append(self.board.master)
         self.next_line=label(line(),'조합을 선택하세요',font=('Malgun Gothic',11,'bold'),wraplength=442,justify='left')
         self.next_line.config(fg=mint)
-        self.title=label(line(),'가능한 조합',font=('Malgun Gothic',11,'bold'))
+        self.done=0
+        self.guide=Guide(root)
+        self.image_mode=False
+        self.guide_rect=None
+        self.arrows=tk.BooleanVar(value=True)
+        self.quick=tk.BooleanVar(value=True)
+        f=line()
+        toggle(f,'짧은 순',self.quick,self.calculate)
+        self.title=label(f,'가능한 조합',font=('Malgun Gothic',11,'bold'))
         self.choices=listing(4)
         self.choices.bind('<<ListboxSelect>>',self.select)
         self.tiles=tk.Text(line(),height=3,wrap='word',relief='flat',bg=paper,font=('Malgun Gothic',11,'bold'))
@@ -109,6 +120,7 @@ class Helper:
         for c,col in zip('빨파검주★',['#be2335','#185cc8','#182432','#b95300',mint]):self.tiles.tag_configure(c,foreground=col)
         f=line()
         self.count=label(f,'이동 순서',font=('Malgun Gothic',11,'bold'))
+        toggle(f,'화면 안내',self.arrows,self.refresh_guide)
         toggle(f,'자동 체크',self.auto)
         self.tasks=listing(3 if root.winfo_screenheight()<850 else 6)
         self.tasks.bind('<ButtonRelease-1>',self.manual)
@@ -150,6 +162,7 @@ class Helper:
             self.reset()
             self.capture(path)
     def capture(self,path=None):
+        self.image_mode=bool(path)
         self.origin=None
         try:
             h,b=scan(readfile(path)) if path else desktop()
@@ -199,7 +212,10 @@ class Helper:
                 if self.opening.get() and played>0:
                     added=Counter(key(self.b))-Counter(old)
                     credit=sum(group_score(g) for g in added.elements())
-            self.results,partial=solve(self.h,self.b,self.opening.get(),credit=credit)
+            self.results,partial=solve(self.h,self.b,self.opening.get(),seconds=.55 if self.quick.get() else 2,credit=credit)
+            self.costs={id(groups):len(plan(self.b,groups)) for _,groups,_ in self.results}
+            if self.quick.get():
+                self.results.sort(key=lambda r:(self.costs[id(r[1])],-sum(r[0].values()),r[2]))
             if self.origin is None:self.origin=(Counter(self.h),key(self.b))
         except ValueError as e:
             self.editing.set(True)
@@ -209,7 +225,7 @@ class Helper:
         n=len(self.results)
         self.title.config(text=(f'발견한 조합 {n}개  ·  탐색 제한 도달' if partial else f'가능한 조합 {n}개' if n else '낼 수 있는 패가 없어요  ·  한 장 뽑기'))
         for i,(used,groups,changed) in enumerate(self.results):
-            self.choices.insert('end',f' {i+1}    {sum(used.values())}장   '+(f'보드 {changed}묶음 변경' if changed else '새 묶음')+'    '+join(used.elements()))
+            self.choices.insert('end',f' {i+1}   이동 {self.costs[id(groups)]}회 · {sum(used.values())}장   '+(f'보드 {changed}묶음 변경' if changed else '새 묶음')+'    '+join(used.elements()))
         if not n:self.next_line.config(text='탐색 시간 초과' if partial else '이번 턴은 한 장 뽑기')
         if played>0:
             summary=f'{played}장 배치 완료'
@@ -241,15 +257,18 @@ class Helper:
             self.tiles.insert('end',']  ')
         self.tiles.config(state='disabled')
         self.mark(0)
+        self.refresh_guide()
     def mark(self,n):
-        self.next_line.config(text=('다음  ·  '+self.steps[n][0] if n<len(self.steps) else '모든 이동 완료' if self.steps else '추천 대기 중'))
+        self.next_line.config(fg=mint,text=('다음  ·  '+self.steps[n][0] if n<len(self.steps) else '모든 이동 완료' if self.steps else '추천 대기 중'))
         self.done=n
+        if n>=len(self.steps):self.guide.hide()
         self.tasks.delete(0,'end')
         for i,(text,_) in enumerate(self.steps):
             self.tasks.insert('end',(' ☑  ' if i<n else ' ☐  ')+text)
-            self.tasks.itemconfigure(i,fg=mint if i<n else navy)
+            self.tasks.itemconfigure(i,fg=mint if i<n else navy,bg='#d1f5e9' if i==n else 'white')
         self.count.config(text=f'이동 순서   {n} / {len(self.steps)}')
         if self.steps:
+            self.tasks.selection_clear(0,'end')
             self.tasks.see(min(n,len(self.steps)-1))
             if n==len(self.steps):self.note.config(text='배치 완료  ·  게임에서 확인 후 턴을 마치세요.')
             else:self.note.config(text='단계 클릭으로 직접 수정  ·  묶음 사이는 한 칸 띄우세요.')
@@ -258,7 +277,9 @@ class Helper:
             i=self.tasks.nearest(event.y)
             self.auto.set(False)
             self.mark(i if i<self.done else i+1)
+            self.refresh_guide()
     def reset(self):
+        if self.live.get():self.image_mode=False
         self.mine=self.pending=self.last=self.candidate=None
         self.origin=None
         self.banner.config(text='게임 연결 대기' if self.live.get() else '자동 감지 끔',bg=paper,fg=navy)
@@ -271,7 +292,7 @@ class Helper:
                 self.mark(i+1)
                 break
 
-    def observe(self,img):
+    def observe(self,img,layout=None):
         active=turn(img)
         if active is not None:
             if active!=self.pending:
@@ -300,14 +321,15 @@ class Helper:
         if not self.mine:
             self.status.config(text="내 차례가 되면 자동으로 분석합니다.")
             return
-        h,b=scan(img,True)
+        h,b=scan(img,True,layout)
+        self.observed=(h,b)
         state=(Counter(h),key(b))
         if self.last is not None:
             self.status.config(text=f"내 패 {len(h)}장   •   보드 {len(b)}묶음   │   인식 결과를 확인하세요")
         self.track(h,b)
         if state==self.last:
             self.candidate=None
-            if self.done and self.steps:self.mark(0)
+            if self.auto.get() and self.done and self.steps:self.mark(0)
             return
         if self.origin:
             initial,old=self.origin
@@ -329,15 +351,102 @@ class Helper:
             return
         self.load(h,b)
 
+    def step_label(self):
+        return f'{self.done+1}/{len(self.steps)}'
+
+    def guiding(self):
+        return self.arrows.get() and not self.image_mode and self.done<len(self.steps)
+
+    def refresh_guide(self):
+        if not self.guiding():
+            self.guide.hide()
+        elif self.guide_rect:
+            self.show_instruction(self.guide_rect)
+
+    def show_instruction(self,rect,reason=''):
+        title,detail=describe(self.steps.moves[self.done])
+        self.next_line.config(text=title,fg=mint)
+        self.note.config(text=reason or detail)
+        self.guide.notice(rect,self.step_label(),title,reason or detail)
+
+    def draw_move(self,img,rect,layout):
+        if not self.guiding():
+            self.guide.hide()
+            return
+        if not self.observed:
+            self.show_instruction(rect,'위치를 다시 확인 중입니다.')
+            return
+        h,b=self.observed
+        expected=self.last if self.last is not None else (Counter(self.h),key(self.b))
+        if self.done:
+            left,groups=self.steps[self.done-1][1]
+            expected=(self.rest+left,groups)
+        move=self.steps.moves[self.done]
+        _,_,w,height=bounds(img)
+        matches=(Counter(h),key(b))==expected
+        if not matches:
+            message,fix=repair(h,b,expected,move) if self.auto.get() else ("",None)
+            if fix:
+                move=fix
+            elif message.startswith(('손패','먼저')):
+                self.show_instruction(rect,message)
+                return
+            elif not locate(layout,b,adjusted(move,layout,b,w,height),w,height):
+                self.show_instruction(rect,'타일 위치 확인 중 · 위 단계에 맞춰 직접 체크할 수 있어요.')
+                return
+        move=adjusted(move,layout,b,w,height)
+        t,source,target,left,space=move
+        if (matches and len(target)==1 and space>=3 and t!=target[0] and
+            len({v[1:] for v in (t,*target) if v!='★'})==1 and
+            not locate(layout,b,move,w,height)):
+            # A lone anchor is boxed in. Start the final row in space for all tiles.
+            start=(t,source,(),False,space)
+            if locate(layout,b,start,w,height):
+                n=self.done
+                remaining,after=self.steps[n][1]
+                staged=list(after)
+                staged.remove(tuple(sorted((t,*target))))
+                staged.extend([(t,),target])
+                self.steps[n]=(f'새 줄 시작 · {t} 오른쪽 {space-1}칸 확보',(remaining,key(staged)))
+                self.steps.moves[n]=start
+                self.steps.insert(n+1,(f'보드 {target[0]} → {t} 옆에 붙이기',(remaining,after)))
+                self.steps.moves.insert(n+1,(target[0],target,(t,),False,space))
+                self.mark(n)
+                move=start
+        title,detail=describe(move)
+        self.next_line.config(text=title,fg=mint)
+        self.note.config(text=detail)
+        if not self.guide.show(img,rect,layout,b,move,self.step_label()):
+            self.guide.notice(rect,self.step_label(),title,'정확한 위치 확인 중 · '+detail)
+
     def watch(self):
+        rect=None
         try:
-            if self.live.get():self.observe(frame())
-            elif self.auto.get() and self.done<len(self.steps):self.track(*desktop(True))
+            if self.live.get() or self.guiding():
+                img,rect=frame(True)
+                self.guide_rect=rect
+                layout=[]
+                self.observed=None
+                if self.live.get():
+                    self.observe(img,layout)
+                else:
+                    self.observed=scan(img,True,layout)
+                    self.track(*self.observed)
+                self.draw_move(img,rect,layout)
+            else:
+                self.guide.hide()
+                if not self.image_mode and self.auto.get() and self.done<len(self.steps):
+                    self.track(*desktop(True))
         except Exception as e:
+            if rect and self.guiding() and win.GetForegroundWindow() in (rect[4],win.GetAncestor(self.root.winfo_id(),2)):
+                self.show_instruction(rect,'화면을 다시 읽고 있습니다.')
+            else:
+                self.guide_rect=None
+                self.guide.hide()
             self.pending=self.candidate=None
             self.banner.config(text='화면 확인 대기',fg=navy,bg=paper)
             self.status.config(text=str(e)[:46])
-        finally:self.root.after(500,self.watch)
+        finally:self.root.after(200 if self.guiding() else 500,self.watch)
 
 if __name__=='__main__':
     root=tk.Tk()
