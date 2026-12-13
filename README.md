@@ -83,3 +83,8 @@ dist/Hansu/Hansu.exe --self-test 종료 코드 0을 확인하고 dist/Hansu-Setu
 긴 연속 묶음에서 분리한 숫자를 새 묶음의 시작점으로 사용하고 다른 묶음의 끝 타일을 바로 붙일 수 있으면 해당 경로를 안내합니다.
 
 사전 공개판은 GitHub Releases에서 Pre-release로 게시하고 버전별 링크로 안내합니다. 기본 다운로드는 변경하지 않습니다.
+
+## 공개 사이트 운영
+
+- 공개 가이드와 패치노트의 원본은 [site/index.html](site/index.html)입니다. 구름스튜디오와 같은 어두운 보랏빛 배경과 따뜻한 타일 색을 쓰고, 다운로드·연습·사용법·패치노트를 한 페이지에서 제공합니다.
+- Search Console에서는 구름스튜디오 도메인 속성의 Sitemaps 메뉴에 [루미큐브 사이트맵](https://rummikub.gooroomstudio.com/sitemap.xml)을 제출합니다. AdSense 사이트 승인 상태는 최상위 도메인 gooroomstudio.com으로 확인합니다.

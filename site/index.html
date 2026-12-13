@@ -8,16 +8,55 @@
 <meta property="og:url" content="https://rummikub.gooroomstudio.com/"><meta property="og:type" content="website">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"한 수 - 루미큐브 도우미","operatingSystem":"Windows 10, Windows 11","applicationCategory":"EducationalApplication","softwareVersion":"0.1.0","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"downloadUrl":"https://github.com/gksals12/rummikube_helper/releases/latest/download/Hansu-Setup-x64.exe"}</script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#faf9f4;color:#123932;font:16px/1.7 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}main,nav,footer{width:min(1120px,90%);margin:auto}a{color:inherit;text-underline-offset:4px}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:84px;border-bottom:1px solid #d4dfd9}nav a{text-decoration:none;font-size:14px;font-weight:650}nav a:first-child{font-size:19px;letter-spacing:-.6px}nav b{background:#07564c;color:white;border-radius:8px;padding:6px 10px;margin-right:8px}
-header{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;padding:85px 0}h1,h2,h3,p{margin:0}h1{font-size:clamp(42px,5vw,73px);line-height:1.14;letter-spacing:-.065em;margin:17px 0 24px}h1 span{color:#087363}p,small{color:#506661}header p{font-size:18px;max-width:425px}small{display:block;font-size:13px}strong{color:#087363;font-size:14px}.cta{display:inline-flex;align-items:center;gap:20px;background:#07594e;color:white;text-decoration:none;border-radius:12px;font-weight:700;padding:15px 23px;margin:32px 0 10px}.cta:hover{background:#083832}
-.demo{background:radial-gradient(ellipse at top,#176c5d,#083f39);color:#fff;padding:clamp(20px,3vw,40px);border-radius:26px;box-shadow:0 20px 42px #12393220}.demo small{color:#d4eee6}.demo h2{font-size:23px;letter-spacing:-1px}.tiles{display:flex;justify-content:center;gap:8px;margin:38px 0 44px}.tiles b{background:linear-gradient(#fffef8,#eee9dd);border-radius:8px;box-shadow:0 5px #c4bdab,0 10px 15px #062d29;color:#222c36;text-align:center;font:bold clamp(30px,4vw,48px)/1.85 system-ui;width:18%}.tiles .pick{transform:translateY(-10px);outline:3px solid #fed370}.track{border-top:1px solid #ffffff38;padding-top:16px}.demo button{font:inherit;padding:8px 14px;border:0;background:#ffda80;color:#153e35;font-weight:700;border-radius:10px;cursor:pointer}
-section{border-top:1px solid #d4dfd9;padding:45px 0}h2{font-size:30px;letter-spacing:-1.5px}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:25px}h3{margin:6px 0;font-size:20px}details{border-bottom:1px solid #d4dfd9;padding:16px 0}summary{cursor:pointer;font-weight:700}details p{margin-top:12px;overflow-wrap:anywhere}footer{padding:10px 0 48px;font-size:14px;flex-wrap:wrap}
-@media(max-width:810px){header,.cols{grid-template-columns:1fr;gap:32px}header{padding:44px 0}nav{height:68px}.demo h2{font-size:20px}.demo button{font-size:14px}header p{font-size:16px}h1{font-size:clamp(36px,9vw,58px)}.row{flex-wrap:wrap}}
-.edition{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 8px}.edition span{font-size:13px;font-weight:700;padding:3px 12px;background:#fce8af;border-radius:20px}.edition .public{background:#d4eee6}.changes{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}.changes article{padding:22px;border:1px solid #cfddd6;border-radius:15px;background:#fffef9}.changes p+p{margin-top:10px}#updates small{font-size:15px}
-@media(max-width:680px){.changes{grid-template-columns:1fr}nav{gap:8px}nav a:first-child{font-size:14px}nav a{font-size:13px}}
+:root{color-scheme:dark;--bg:#171426;--panel:#231e38;--edge:#514465;--ink:#f5ecdc;--muted:#c9bfd9;--gold:#efc584;--purple:#ab9add}
+*{box-sizing:border-box}
+html{scroll-padding-top:20px}
+body{margin:0;background:radial-gradient(ellipse at 62% 0,#302645 0,transparent 54%) var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}
+main,body>nav,footer{width:min(1050px,calc(100% - 40px));margin:auto}
+a{color:var(--gold);text-underline-offset:4px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+body>nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+body>nav{min-height:72px;border-bottom:1px solid var(--edge)}
+nav a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:650}
+nav a:hover{color:var(--gold)}
+nav a:first-child{display:flex;align-items:center;gap:8px;margin-right:auto;white-space:nowrap}
+nav b{display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--edge);border-radius:8px;background:#35284c;color:var(--gold);font-size:1.15rem}
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,74px);align-items:center;padding:clamp(32px,7vw,86px) 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(3.5rem,8vw,6.7rem);line-height:1;letter-spacing:-.075em;margin:6px 0 20px}
+h2{font-size:clamp(1.4rem,3vw,1.9rem);letter-spacing:-.035em}
+h3{font-size:1.12rem;margin:5px 0}
+p,small{color:var(--muted)}
+header p{max-width:34ch}
+small{display:block;font-size:.82rem}
+strong{color:var(--gold)}
+.cta{display:inline-flex;align-items:center;gap:16px;background:var(--gold);color:#241a2e;text-decoration:none;border:1px solid #ffe2a8;border-radius:6px;box-shadow:0 4px #99764a;font-weight:750;padding:10px 15px;margin:23px 0 12px}
+.cta:hover,.demo button:hover{background:#ffe0a5}
+.demo{padding:clamp(16px,4vw,32px);border:1px solid #74628f;border-radius:12px;background:linear-gradient(150deg,#2d2746,#201a34);box-shadow:0 6px #110d19,0 14px 28px #100d1f80}
+.demo h2{font-size:1.2rem}
+.tiles{display:flex;justify-content:center;gap:9px;padding:28px 12px;margin:20px 0;background:#19152a;border:1px solid var(--edge);border-radius:7px}
+.tiles b{width:min(22%,64px);text-align:center;background:linear-gradient(#fff5df,#e6d3ad);border-radius:5px;box-shadow:0 4px #89744f;color:#271e34;font:bold clamp(1.5rem,5vw,2.5rem)/1.7 ui-monospace,monospace}
+.tiles .pick{outline:2px solid #fbd487;outline-offset:3px}
+.track{min-height:65px}
+.track b{font-size:.92rem}
+.demo button{flex-shrink:0;font:inherit;font-size:.85rem;padding:6px 10px;border:1px solid #ffe2a8;border-radius:5px;background:var(--gold);color:#241a2e;font-weight:750;cursor:pointer}
+section{border-top:1px solid var(--edge);padding:clamp(24px,5vw,46px) 0}
+.cols,.changes{display:grid;gap:14px;margin-top:18px}
+.cols{grid-template-columns:repeat(3,minmax(0,1fr))}
+.changes{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
+.cols>div,.changes article{padding:clamp(14px,3vw,22px);border:1px solid var(--edge);border-radius:8px;background:var(--panel)}
+.edition{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 6px}
+.edition span{padding:1px 8px;border:1px solid #806a51;border-radius:4px;color:var(--gold);font-size:.8rem}
+#updates p+p,.changes p+p{margin-top:8px}
+details{border-bottom:1px solid var(--edge);padding:11px 0}
+summary{cursor:pointer;font-weight:700}
+details p{margin-top:8px;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--edge);padding:14px 0 28px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+@media(max-width:700px){header,.cols,.changes{grid-template-columns:1fr}body>nav{gap:10px}header{padding-block:32px}}
+@media(max-width:380px){main,body>nav,footer{width:calc(100% - 24px)}.row{gap:8px;flex-wrap:wrap}}
 </style></head>
-<body><nav><a href="https://gooroomstudio.com/"><b>한 수</b>Gooroom Studio</a><a style="margin-left:auto" href="#guide">사용법</a><a href="#updates">패치노트</a></nav>
-<main><header><div><strong>한 수 - 루미큐브 도우미</strong><h1>내 패로 가능한<br><span>다음 한 수</span></h1>
+<body><nav><a href="https://gooroomstudio.com/"><b aria-hidden="true">☁</b>구름스튜디오</a><a href="#guide">사용법</a><a href="#updates">패치노트</a></nav>
+<main><header><div><strong>루미큐브 연습 도구</strong><h1>한 수</h1>
 <p>손패와 보드를 읽어 낼 수 있는 조합을 찾고, 어떤 타일부터 옮기면 되는지 차례로 알려드려요.</p>
 <a class="cta" href="https://github.com/gksals12/rummikube_helper/releases/latest/download/Hansu-Setup-x64.exe">Windows용 무료 다운로드 <span>↓</span></a>
 <small>Windows 10 · 11 x64　/　0.1.0 베타　/　약 66 MB</small>
@@ -27,9 +66,9 @@ section{border-top:1px solid #d4dfd9;padding:45px 0}h2{font-size:30px;letter-spa
 <div class="row track"><div aria-live="polite"><small id="step"></small><b id="hint"></b></div><button id="next" type="button">다음 단계 →</button></div></div>
 </header>
 <section id="guide"><h2>처음이라면 이렇게 해보세요</h2><div class="cols">
-<div><strong>01</strong><h3>게임 옆에 띄우기</h3><p>Google Play 게임즈에서 Rummikub 연습 게임을 열고 한 수를 실행하세요. 파란 게임 화면이 가리지 않게 창을 나란히 둡니다.</p></div>
-<div><strong>02</strong><h3>조합 고르기</h3><p>첫 등록 전에는 30점 옵션을 켜세요. 내 턴에 손패와 보드를 확인하고 원하는 조합을 선택합니다. 등록 후에는 옵션을 꺼 주세요.</p></div>
-<div><strong>03</strong><h3>한 묶음씩 놓기</h3><p>이동 순서에 따라 직접 타일을 놓으세요. 유효한 묶음이 완성되면 남은 손패로 다음 조합을 계산합니다.</p></div></div></section>
+<div><h3>게임 옆에 띄우기</h3><p>Google Play 게임즈에서 Rummikub 연습 게임을 열고 한 수를 실행하세요. 파란 게임 화면이 가리지 않게 창을 나란히 둡니다.</p></div>
+<div><h3>조합 고르기</h3><p>첫 등록 전에는 30점 옵션을 켜세요. 내 턴에 손패와 보드를 확인하고 원하는 조합을 선택합니다. 등록 후에는 옵션을 꺼 주세요.</p></div>
+<div><h3>한 묶음씩 놓기</h3><p>이동 순서에 따라 직접 타일을 놓으세요. 유효한 묶음이 완성되면 남은 손패로 다음 조합을 계산합니다.</p></div></div></section>
 <section id="updates" aria-labelledby="updates-title">
 <h2 id="updates-title">패치노트</h2>
 <div class="edition"><h3>0.1.4</h3><span>사전 공개</span><small>체크리스트와 화면 안내 연결</small></div>
