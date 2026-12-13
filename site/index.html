@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>한 수 - 루미큐브 도우미 | Windows 조합 계산기</title>
-<meta name="description" content="루미큐브 초보자를 위한 Windows 연습 도우미 한 수. 손패와 보드를 읽고 첫 등록 30점, 가능한 조합과 재배치 순서를 안내합니다.">
+<title>루미큐브 헬퍼 한 수 | 조합 계산기와 초보 가이드</title>
+<meta name="description" content="루미큐브 첫 등록 30점, 그룹과 연속 조합을 예제로 익혀보세요. Windows용 루미큐브 헬퍼 한 수는 손패를 읽고 가능한 조합과 이동 순서를 알려줍니다.">
 <link rel="canonical" href="https://rummikub.gooroomstudio.com/">
-<meta property="og:title" content="한 수 - 루미큐브 도우미"><meta property="og:description" content="첫 등록부터 재배치까지, 한 묶음씩 연습하세요.">
+<meta property="og:title" content="루미큐브 헬퍼 한 수 | 조합 계산기와 초보 가이드"><meta property="og:description" content="첫 등록부터 재배치까지, 한 묶음씩 연습하세요.">
 <meta property="og:url" content="https://rummikub.gooroomstudio.com/"><meta property="og:type" content="website">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"한 수 - 루미큐브 도우미","operatingSystem":"Windows 10, Windows 11","applicationCategory":"EducationalApplication","softwareVersion":"0.1.0","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"downloadUrl":"https://github.com/gksals12/rummikube_helper/releases/latest/download/Hansu-Setup-x64.exe"}</script>
 <style>
@@ -43,6 +43,8 @@ strong{color:var(--gold)}
 section{border-top:1px solid var(--edge);padding:clamp(24px,5vw,46px) 0}
 .cols,.changes{display:grid;gap:14px;margin-top:18px}
 .cols{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rule-source{margin:10px 0 24px;font-size:.9rem}
+.guide-app-title{margin:0}
 .changes{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
 .cols>div,.changes article{padding:clamp(14px,3vw,22px);border:1px solid var(--edge);border-radius:8px;background:var(--panel)}
 .edition{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 6px}
@@ -56,7 +58,7 @@ footer{border-top:1px solid var(--edge);padding:14px 0 28px;flex-wrap:wrap;font-
 @media(max-width:380px){main,body>nav,footer{width:calc(100% - 24px)}.row{gap:8px;flex-wrap:wrap}}
 </style></head>
 <body><nav><a href="https://gooroomstudio.com/"><b aria-hidden="true">☁</b>구름스튜디오</a><a href="#guide">사용법</a><a href="#updates">패치노트</a></nav>
-<main><header><div><strong>루미큐브 연습 도구</strong><h1>한 수</h1>
+<main><header><div><strong>루미큐브 헬퍼</strong><h1>한 수</h1>
 <p>손패와 보드를 읽어 낼 수 있는 조합을 찾고, 어떤 타일부터 옮기면 되는지 차례로 알려드려요.</p>
 <a class="cta" href="https://github.com/gksals12/rummikube_helper/releases/latest/download/Hansu-Setup-x64.exe">Windows용 무료 다운로드 <span>↓</span></a>
 <small>Windows 10 · 11 x64　/　0.1.0 베타　/　약 66 MB</small>
@@ -65,7 +67,14 @@ footer{border-top:1px solid var(--edge);padding:14px 0 28px;flex-wrap:wrap;font-
 <div class="tiles"><b>9</b><b>10</b><b>11</b></div>
 <div class="row track"><div aria-live="polite"><small id="step"></small><b id="hint"></b></div><button id="next" type="button">다음 단계 →</button></div></div>
 </header>
-<section id="guide"><h2>처음이라면 이렇게 해보세요</h2><div class="cols">
+<section id="guide"><h2>루미큐브 초보 가이드</h2>
+<div class="cols">
+  <div><h3>같은 숫자로 그룹 만들기</h3><p>색이 다른 같은 숫자 3장이나 4장을 모아요. <strong>빨강 7 · 파랑 7 · 검정 7</strong>은 한 그룹입니다.</p></div>
+  <div><h3>같은 색으로 연속 묶기</h3><p>같은 색에서 숫자가 이어지는 타일을 3장 이상 놓아요. <strong>검정 9 · 10 · 11</strong>이 연속 조합의 예예요.</p></div>
+  <div><h3>첫 등록은 내 패로 30점</h3><p>내 받침대의 타일로 만든 유효한 묶음의 합이 30점 이상이어야 해요. 검정 9·10·11은 30점이라 한 묶음으로 등록할 수 있어요.</p></div>
+</div>
+<p class="rule-source"><a href="https://rummikub.com/rules/">루미큐브 공식 규칙</a></p>
+<h3 class="guide-app-title">한 수 사용법</h3><div class="cols">
 <div><h3>게임 옆에 띄우기</h3><p>Google Play 게임즈에서 Rummikub 연습 게임을 열고 한 수를 실행하세요. 파란 게임 화면이 가리지 않게 창을 나란히 둡니다.</p></div>
 <div><h3>조합 고르기</h3><p>첫 등록 전에는 30점 옵션을 켜세요. 내 턴에 손패와 보드를 확인하고 원하는 조합을 선택합니다. 등록 후에는 옵션을 꺼 주세요.</p></div>
 <div><h3>한 묶음씩 놓기</h3><p>이동 순서에 따라 직접 타일을 놓으세요. 유효한 묶음이 완성되면 남은 손패로 다음 조합을 계산합니다.</p></div></div></section>

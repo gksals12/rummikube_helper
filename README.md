@@ -88,3 +88,4 @@ dist/Hansu/Hansu.exe --self-test 종료 코드 0을 확인하고 dist/Hansu-Setu
 
 - 공개 가이드와 패치노트의 원본은 [site/index.html](site/index.html)입니다. 구름스튜디오와 같은 어두운 보랏빛 배경과 따뜻한 타일 색을 쓰고, 다운로드·연습·사용법·패치노트를 한 페이지에서 제공합니다.
 - Search Console에서는 구름스튜디오 도메인 속성의 Sitemaps 메뉴에 [루미큐브 사이트맵](https://rummikub.gooroomstudio.com/sitemap.xml)을 제출합니다. AdSense 사이트 승인 상태는 최상위 도메인 gooroomstudio.com으로 확인합니다.
+- 공개 가이드에는 그룹과 연속 묶음, 첫 등록 30점 예제를 제공하고 공식 룰북에 연결합니다. 사이트맵은 이 가이드의 대표 주소를 가리킵니다.
