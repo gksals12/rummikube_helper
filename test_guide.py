@@ -70,3 +70,47 @@ class GuideTest(unittest.TestCase):
         self.assertEqual([m[0] for m in steps.moves],['빨4','주4','검4'])
         self.assertEqual(steps.moves[1][2],('빨4',))
         self.assertEqual(steps[-1][1],(Counter(),key(goals)))
+
+    def test_single_gap_between_groups(self):
+        for other,target,source,tile in [
+            ('빨4 빨5 빨6','검7 검8 검9','','검6'),
+            ('주7 빨7 파7','주10 주11 주12','주7 주8 주9','주9')]:
+            board=[parse(other),parse(target)]
+            if source:board.append(parse(source))
+            layout=[(i,t,x+68*j,y,62) for i,(x,y) in enumerate([(994,163),(1266,163),(452,577)][:len(board)]) for j,t in enumerate(board[i])]
+            if not source:layout.append((-1,tile,490,706,82))
+            move=(tile,parse(source),board[1],True,4)
+            with self.subTest(tile=tile):
+                self.assertEqual(locate(layout,board,move,1684,945)[1],(1229,210))
+                layout.append((3,'검5',1199,163,61))
+                self.assertIsNone(locate(layout,board,move,1684,945))
+
+    def test_new_group_keeps_gap(self):
+        board=[parse('검7 검8 검9')]
+        layout=[(0,t,700+i*68,163,62) for i,t in enumerate(board[0])]
+        layout.append((-1,'빨1',490,706,82))
+        _,(x,y),_,pitch=locate(layout,board,('빨1',(),(),False,3),1684,945)
+        self.assertTrue(abs(y-210)>pitch*1.35 or x>867+pitch*1.54 or x+2*pitch<731-pitch*1.54)
+
+    def test_local_spacing_and_shifted_gap(self):
+        board=[parse('빨1 빨2 빨3 빨4 빨5'),parse('검7 검8 검9')]
+        move=('검6',(),board[1],True,4)
+        for size in (44,62,82):
+            step=round(size*1.1)
+            layout=[(0,t,300+j*90,100,82) for j,t in enumerate(board[0])]
+            layout.extend((1,t,900+j*step,350,size) for j,t in enumerate(board[1]))
+            layout.append((-1,'검6',600,710,82))
+            for delta in (-6,0,6):
+                side=(2,'빨6',900-2*step+delta,352,size)
+                result=locate(layout+[side],board,move,1684,945)
+                self.assertIsNotNone(result)
+                self.assertAlmostEqual(result[1][0],900+size/2-step+delta/2,delta=1)
+                self.assertEqual(result[3],step)
+            blocked=(2,'빨6',900-step,350,size)
+            self.assertIsNone(locate(layout+[blocked],board,move,1684,945))
+
+    def test_right_side_gap(self):
+        group=parse('검7 검8 검9')
+        layout=[(0,t,500+i*68,200,62) for i,t in enumerate(group)]
+        layout.extend([(1,'파3',770,201,62),(-1,'검10',490,706,82)])
+        self.assertEqual(locate(layout,[group],('검10',(),group,False,4),1684,945)[1],(734,247))

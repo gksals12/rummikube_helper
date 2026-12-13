@@ -4,6 +4,8 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 from PIL import ImageGrab
 import winsound
+from pathlib import Path
+from math import sqrt
 from guide import Guide, adjusted, describe, repair, locate
 from vision import bounds
 from vision import turn, scan, readfile, cv, np
@@ -33,104 +35,251 @@ def desktop(allow_empty=False):
     return scan(frame(),allow_empty)
 
 def join(ts):return ' '.join(ts)
-navy='#162e4a'
-mint='#08786b'
-paper='#f2f6fa'
+BG='#171426'
+PANEL='#231e38'
+LINE='#514465'
+INK='#f5ecdc'
+MUTED='#c9bfd9'
+GOLD='#efc584'
+PURPLE='#ab9add'
+ACTIVE='#463964'
+TILE='#fff0ce'
+PRESETS={'초급':(True,True,True),'중급':(True,True,False),
+         '고수':(True,False,False),'초고수':(False,False,False)}
+
+class RoundedButton(tk.Button):
+    """A native focusable button with a rounded face drawn at its actual width."""
+    def __init__(self,parent,text,command,width,fill,ink):
+        self.fill=fill
+        self.ink=ink
+        self.hover=False
+        self.focused=False
+        self.photo=tk.PhotoImage(width=width,height=34,master=parent)
+        super().__init__(parent,text=text,command=command,width=width,height=34,
+                         image=self.photo,compound='center',font=('Malgun Gothic',10,'bold'),
+                         relief='flat',overrelief='flat',bd=0,highlightthickness=0,padx=0,pady=0,
+                         bg=parent['bg'],activebackground=parent['bg'],takefocus=True,cursor='hand2')
+        self.bind('<Configure>',self.paint)
+        for event,field,value in [('<Enter>','hover',True),('<Leave>','hover',False),
+                                  ('<FocusIn>','focused',True),('<FocusOut>','focused',False)]:
+            self.bind(event,lambda e,k=field,v=value:self.change(k,v))
+        self.bind('<Return>',lambda e:self.invoke())
+        self.paint()
+
+    def change(self,field,value):
+        setattr(self,field,value)
+        self.paint()
+
+    def colors(self,fill,ink):
+        self.fill,self.ink=fill,ink
+        self.paint()
+
+    def paint(self,event=None):
+        w=max(self.winfo_width(),int(self['width']))
+        h=34
+        fill=(TILE if self.ink==BG else '#635185') if self.hover else self.fill
+        state=(w,fill,self.ink,self.focused)
+        if getattr(self,'_painted',None)==state:return
+        self._painted=state
+        self.photo.configure(width=w,height=h)
+        self.photo.put(self.master['bg'],to=(0,0,w,h))
+        for y in range(h):
+            offset=max(0,10-min(y+.5,h-y-.5))
+            x=round(10-sqrt(100-offset*offset))
+            if self.focused:
+                self.photo.put(TILE,to=(x,y,w-x,y+1))
+                if y<2 or y>=h-2:continue
+                x+=2
+            self.photo.put(fill,to=(x,y,w-x,y+1))
+        self.config(fg=self.ink,activeforeground=self.ink)
+
 class Helper:
     def __init__(self,root):
         self.root=root
         root.title('한 수 - 루미큐브 도우미')
-        root.configure(bg=paper)
+        root.iconbitmap(default=str(Path(__file__).with_name('hansu.ico')))
+        root.configure(bg=BG)
         root.tk.call('tk','scaling',1.4)
-        root.geometry(f'480x{min(620,root.winfo_screenheight()-75)}+{max(0,root.winfo_screenwidth()-494)}+20')
+        root.geometry(f'500x{min(770,root.winfo_screenheight()-75)}+{max(0,root.winfo_screenwidth()-514)}+20')
         root.attributes('-topmost',True)
         root.option_add('*Font',('Malgun Gothic',10))
-        self.opening=tk.BooleanVar(value=True)
-        self.auto=tk.BooleanVar(value=True)
+        root.columnconfigure(0,weight=1)
+        for key,value in dict(opening=True,auto=True,live=True,sound=True,editing=False,
+                              hide_capture=False,combos=True,sequence=True,arrows=True,quick=True).items():
+            setattr(self,key,tk.BooleanVar(root,value=value))
         self.steps=[]
         self.results=[]
-        def line():
-            f=tk.Frame(root,bg=paper)
-            f.pack(fill='x',padx=16,pady=4)
+        self.done=0
+        self.mine=self.pending=self.last=self.candidate=self.origin=None
+        self.guide=Guide(root)
+        self.image_mode=False
+        self.guide_rect=None
+        self.compact_height=None
+        self.level_buttons={}
+        self.feature_buttons={}
+        self.features=(self.combos,self.sequence,self.arrows)
+        small=('Malgun Gothic',9)
+        bold=('Malgun Gothic',10,'bold')
+        style=ttk.Style(root)
+        style.theme_use('clam')
+        style.configure('Vertical.TScrollbar',background=LINE,troughcolor=BG,
+                        arrowcolor=MUTED,bordercolor=BG,lightcolor=LINE,darkcolor=LINE,
+                        arrowsize=12)
+        style.map('Vertical.TScrollbar',background=[('active',PURPLE)])
+        def card(row,plain=False):
+            panel=tk.Frame(root,bg=BG if plain else PANEL,highlightbackground=LINE,
+                           highlightthickness=0 if plain else 1)
+            panel.grid(row=row,column=0,sticky='nsew',padx=14,pady=4)
+            return panel
+        def line(parent,pad=3):
+            f=tk.Frame(parent,bg=parent['bg'])
+            f.pack(fill='x',padx=0 if parent['bg']==BG else 11,pady=pad)
             return f
-        def label(parent,text,**kw):
-            w=tk.Label(parent,text=text,bg=paper,fg=navy,anchor='w',**kw)
+        def label(f,text,fg=INK,font=bold,**kw):
+            w=tk.Label(f,text=text,bg=f['bg'],fg=fg,anchor='w',font=font,**kw)
             w.pack(side='left')
             return w
-        def button(f,text,cmd):
-            tk.Button(f,text=text,command=cmd,relief='flat',fg='white',bg=mint,padx=10,pady=4,cursor='hand2').pack(side='right',padx=2)
-        def toggle(f,text,var,cmd=None):
-            tk.Checkbutton(f,text=text,variable=var,command=cmd,bg=paper,fg=navy,selectcolor='white').pack(side='right')
-        def listing(height):
-            f=line()
+        def button(f,text,cmd,primary=False):
+            RoundedButton(f,text,cmd,100 if len(text)>5 else 90,GOLD if primary else ACTIVE,
+                          BG if primary else INK).pack(side='right',padx=(6,0))
+        self.icons=[]
+        for on in (False,True):
+            img=tk.PhotoImage(width=16,height=16)
+            img.put(GOLD if on else '#877ca1',to=(0,0,16,16))
+            img.put(GOLD if on else PANEL,to=(1,1,15,15))
+            if on:
+                for i in range(10):
+                    y=7+i if i<4 else 14-i
+                    img.put(BG,to=(i+3,y,i+5,y+2))
+            self.icons.append(img)
+        def toggle(f,text,var,cmd=None,feature=False):
+            w=tk.Checkbutton(f,text='  '+text,variable=var,command=cmd,bg=f['bg'],fg=INK if feature else MUTED,
+                             image=self.icons[0],selectimage=self.icons[1],indicatoron=False,compound='left',
+                             font=bold if feature else small,selectcolor=f['bg'],activebackground=ACTIVE,
+                             activeforeground=TILE,bd=0,highlightthickness=0,relief='flat',offrelief='flat',
+                             takefocus=True,cursor='hand2',pady=3,padx=4)
+            w.bind('<FocusIn>',lambda e:w.config(fg=GOLD))
+            w.bind('<FocusOut>',lambda e:w.config(fg=INK if feature else MUTED))
+            w.pack(side='left' if feature else 'right',expand=feature,padx=2)
+            return w
+        def listing(parent):
+            f=line(parent,4)
             f.pack_configure(fill='both',expand=True)
-            box=tk.Listbox(f,height=height,exportselection=False,relief='flat',highlightthickness=0,selectbackground=navy,activestyle='none')
+            box=tk.Listbox(f,height=2,width=1,exportselection=False,relief='flat',bd=0,bg=BG,fg=INK,
+                           highlightthickness=1,highlightbackground=BG,highlightcolor=GOLD,
+                           selectbackground=ACTIVE,selectforeground=TILE,activestyle='none')
             bar=ttk.Scrollbar(f,command=box.yview)
             bar.pack(side='right',fill='y')
             box.configure(yscrollcommand=bar.set)
             box.pack(fill='both',expand=True)
             return box
-        f=line()
-        label(f,'한 수',font=('Malgun Gothic',19,'bold'))
-        button(f,'화면 읽기',self.capture)
+        header=card(0,True)
+        f=line(header,5)
+        logo=tk.Canvas(f,width=65,height=36,bg=BG,highlightthickness=0)
+        logo.pack(side='left',padx=(0,6))
+        for i,n in enumerate((9,10,11)):
+            x=1+21*i
+            y=1 if i==1 else 5
+            logo.create_rectangle(x,y+3,x+18,y+28,fill='#89744f',outline='')
+            logo.create_rectangle(x,y,x+18,y+25,fill=GOLD if i==1 else TILE,outline='')
+            logo.create_text(x+9,y+13,text=str(n),fill=BG,font=('Consolas',11,'bold'))
+        label(f,'한 수',font=('Malgun Gothic',18,'bold'))
+        button(f,'화면 읽기',self.capture,True)
         button(f,'이미지 열기',self.file)
-        self.status=label(line(),'게임 화면을 준비해 주세요')
-        self.live=tk.BooleanVar(value=True)
-        self.sound=tk.BooleanVar(value=True)
-        self.mine=self.pending=self.last=self.candidate=None
-        self.origin=None
-        self.banner=label(line(),'게임 연결 대기',font=('Malgun Gothic',11,'bold'))
-        toggle(self.banner.master,'알림음',self.sound)
-        toggle(self.banner.master,'자동 감지',self.live,self.reset)
-        self.editing=tk.BooleanVar()
-        f=line()
-        self.hide_capture=tk.BooleanVar(value=False)
+        f=line(header,0)
+        self.banner=label(f,'게임 연결 대기',GOLD)
+        toggle(f,'알림음',self.sound)
+        toggle(f,'자동 감지',self.live,self.reset)
+        self.status=label(line(header,1),'게임 화면을 준비해 주세요',MUTED,small)
+        controls=card(1)
+        f=line(controls,6)
+        self.level_label=label(f,'연습 난이도',PURPLE)
+        for level in PRESETS:
+            w=RoundedButton(f,level,lambda name=level:self.preset(name),66,ACTIVE,INK)
+            w.pack(side='left',fill='x',expand=True,padx=(5,0))
+            self.level_buttons[level]=w
+        f=line(controls,1)
+        for name,var in zip(('조합','이동 순서','화면 안내'),self.features):
+            self.feature_buttons[name]=toggle(f,name,var,self.options,True)
+        tk.Frame(controls,bg=LINE,height=1).pack(fill='x',padx=12,pady=4)
+        f=line(controls,3)
         toggle(f,'캡처에서 숨김',self.hide_capture,self.visibility)
         toggle(f,'인식값 수정',self.editing,self.expand)
-        self.edit_frames=[]
-        top=f
-        f=line()
-        self.edit_frames.append(f)
-        label(f,'내 패  ·  빨 파 검 주  /  조커 J')
-        toggle(top,'첫 등록 30점',self.opening,self.calculate)
-        self.hand=tk.Text(line(),height=2,wrap='word',relief='flat',padx=6,pady=4)
-        self.hand.pack(fill='x')
-        f=line()
-        label(f,'보드  ·  한 줄에 한 묶음')
-        button(f,'다시 계산',self.calculate)
-        self.edit_frames.extend([self.hand.master,f])
-        self.board=tk.Text(line(),height=3,wrap='word',relief='flat',padx=6,pady=4)
-        self.board.pack(fill='x')
-        self.edit_frames.append(self.board.master)
-        self.next_line=label(line(),'조합을 선택하세요',font=('Malgun Gothic',11,'bold'),wraplength=442,justify='left')
-        self.next_line.config(fg=mint)
-        self.done=0
-        self.guide=Guide(root)
-        self.image_mode=False
-        self.guide_rect=None
-        self.arrows=tk.BooleanVar(value=True)
-        self.quick=tk.BooleanVar(value=True)
-        f=line()
-        toggle(f,'짧은 순',self.quick,self.calculate)
-        self.title=label(f,'가능한 조합',font=('Malgun Gothic',11,'bold'))
-        self.choices=listing(4)
-        self.choices.bind('<<ListboxSelect>>',self.select)
-        self.tiles=tk.Text(line(),height=3,wrap='word',relief='flat',bg=paper,font=('Malgun Gothic',11,'bold'))
-        self.tiles.pack(fill='x')
-        for c,col in zip('빨파검주★',['#be2335','#185cc8','#182432','#b95300',mint]):self.tiles.tag_configure(c,foreground=col)
-        f=line()
-        self.count=label(f,'이동 순서',font=('Malgun Gothic',11,'bold'))
-        toggle(f,'화면 안내',self.arrows,self.refresh_guide)
-        toggle(f,'자동 체크',self.auto)
-        self.tasks=listing(3 if root.winfo_screenheight()<850 else 6)
-        self.tasks.bind('<ButtonRelease-1>',self.manual)
-        self.note=label(line(),'단계를 클릭하면 직접 체크하거나 취소할 수 있어요.')
-        self.expand()
-
-        for widget in (self.board,self.hand):
+        toggle(f,'첫 등록 30점',self.opening,self.calculate)
+        self.editor=card(2)
+        def editor(rows):
+            widget=tk.Text(line(self.editor,2),width=1,height=rows,wrap='word',relief='flat',padx=6,pady=3,
+                           bg=BG,fg=INK,insertbackground=GOLD,selectbackground=ACTIVE,selectforeground=TILE)
+            widget.pack(fill='x')
             widget.bind('<KeyRelease>',self.edited)
+            return widget
+        label(line(self.editor),'내 패  ·  빨 파 검 주  /  조커 J',MUTED,small)
+        self.hand=editor(2)
+        f=line(self.editor,1)
+        label(f,'보드  ·  한 줄에 한 묶음',MUTED,small)
+        button(f,'다시 계산',self.calculate)
+        self.board=editor(3)
+        self.combo_panel=card(3)
+        f=line(self.combo_panel,4)
+        toggle(f,'짧은 순',self.quick,self.calculate)
+        self.title=label(f,'가능한 조합',TILE)
+        self.tiles=tk.Text(line(self.combo_panel,2),height=2,width=1,wrap='word',relief='flat',
+                           bg=PANEL,fg=PURPLE,font=('Malgun Gothic',11,'bold'),spacing1=2,spacing3=3)
+        self.tiles.pack(fill='x')
+        for c,col in zip('빨파검주★',['#ab2034','#234baf','#272139','#a84b00','#723f87']):
+            self.tiles.tag_configure(c,foreground=col,background=TILE)
+        self.choices=listing(self.combo_panel)
+        self.choices.bind('<<ListboxSelect>>',self.select)
+        self.step_panel=card(4)
+        f=line(self.step_panel,4)
+        self.count=label(f,'이동 순서',TILE)
+        toggle(f,'자동 체크',self.auto)
+        self.next_line=label(line(self.step_panel,1),'추천 대기 중',GOLD,wraplength=414,justify='left')
+        self.tasks=listing(self.step_panel)
+        self.tasks.bind('<ButtonRelease-1>',self.manual)
+        self.note=label(line(self.step_panel,3),'단계를 클릭하면 직접 체크하거나 취소할 수 있어요.',MUTED,small)
+        self.quiet=card(5,True)
+        self.quiet_text=tk.Label(self.quiet,bg=BG,fg=PURPLE,font=bold,justify='center')
+        self.quiet_text.pack(expand=True,pady=10)
+        self.options()
         root.update_idletasks()
         root.after(250,self.watch)
+
+    def preset(self,name):
+        for var,value in zip(self.features,PRESETS[name]):var.set(value)
+        self.options()
+
+    def options(self):
+        config=tuple(var.get() for var in self.features)
+        for name,button in self.level_buttons.items():
+            selected=config==PRESETS[name]
+            button.colors(GOLD if selected else ACTIVE,BG if selected else INK)
+        self.level_label.config(text='연습 난이도' if config in PRESETS.values() else '직접 설정')
+        for row,panel,visible in [(3,self.combo_panel,config[0]),(4,self.step_panel,config[1]),
+                                  (5,self.quiet,not any(config[:2]))]:
+            self.root.rowconfigure(row,weight=int(visible))
+            if visible:panel.grid()
+            else:panel.grid_remove()
+        self.quiet_text.config(text='게임 화면에만 안내를 표시합니다.' if config[2] else '도움 없이 연습 중입니다.')
+        self.expand()
+        compact=not any(config[:2])
+        if self.root.state()=='normal':
+            if compact and self.compact_height is None:
+                self.compact_height=self.root.winfo_height()
+                self.root.geometry(f'{max(455,self.root.winfo_width())}x{550 if self.editing.get() else 330}')
+            elif not compact and self.compact_height is not None:
+                self.root.geometry(f'{max(455,self.root.winfo_width())}x{self.compact_height}')
+                self.compact_height=None
+        if self.results:self.render_choices()
+        if any(config) and not self.results and self.hand.get('1.0','end').strip():
+            self.calculate()
+        self.refresh_guide()
+
+    def expand(self):
+        if self.editing.get():self.editor.grid()
+        else:self.editor.grid_remove()
+        height=275+int(self.combos.get())*145+int(self.sequence.get())*145+int(self.editing.get())*210
+        self.root.minsize(455,min(height,self.root.winfo_screenheight()-75))
 
     def visibility(self):
         hwnd=win.GetAncestor(self.root.winfo_id(),2)
@@ -140,13 +289,6 @@ class Helper:
             self.note.config(text='Windows에서 캡처 설정을 바꾸지 못했습니다.')
         else:
             self.note.config(text='도우미를 캡처에서 숨깁니다.' if mode else '게임과 도우미 창이 겹치지 않게 놓아 주세요.')
-
-    def expand(self):
-        for f in self.edit_frames:
-            if self.editing.get():f.pack(fill='x',padx=16,pady=4,before=self.next_line.master)
-            else:f.pack_forget()
-        height=min(830 if self.editing.get() else 620,self.root.winfo_screenheight()-75)
-        self.root.minsize(440,height)
 
     def edited(self,event):
         self.live.set(False)
@@ -212,6 +354,9 @@ class Helper:
                 if self.opening.get() and played>0:
                     added=Counter(key(self.b))-Counter(old)
                     credit=sum(group_score(g) for g in added.elements())
+            if not any(var.get() for var in self.features):
+                if self.origin is None:self.origin=(Counter(self.h),key(self.b))
+                return
             self.results,partial=solve(self.h,self.b,self.opening.get(),seconds=.55 if self.quick.get() else 2,credit=credit)
             self.costs={id(groups):len(plan(self.b,groups)) for _,groups,_ in self.results}
             if self.quick.get():
@@ -221,11 +366,11 @@ class Helper:
             self.editing.set(True)
             self.expand()
             self.title.config(text=str(e)[:44])
+            self.status.config(text=str(e)[:44])
             return
         n=len(self.results)
         self.title.config(text=(f'발견한 조합 {n}개  ·  탐색 제한 도달' if partial else f'가능한 조합 {n}개' if n else '낼 수 있는 패가 없어요  ·  한 장 뽑기'))
-        for i,(used,groups,changed) in enumerate(self.results):
-            self.choices.insert('end',f' {i+1}   이동 {self.costs[id(groups)]}회 · {sum(used.values())}장   '+(f'보드 {changed}묶음 변경' if changed else '새 묶음')+'    '+join(used.elements()))
+        self.render_choices()
         if not n:self.next_line.config(text='탐색 시간 초과' if partial else '이번 턴은 한 장 뽑기')
         if played>0:
             summary=f'{played}장 배치 완료'
@@ -239,6 +384,17 @@ class Helper:
         if n:
             self.choices.selection_set(0)
             self.select()
+    def render_choices(self):
+        selected=self.choices.curselection()
+        self.choices.delete(0,'end')
+        for i,(used,groups,changed) in enumerate(self.results):
+            cost=f'이동 {self.costs[id(groups)]}회 · ' if self.sequence.get() else ''
+            change=f'보드 {changed}묶음 변경' if changed else '새 묶음'
+            self.choices.insert('end',f' {i+1}   {cost}{sum(used.values())}장   {change}    '+join(used.elements()))
+        if selected:
+            self.choices.selection_set(selected[0])
+            self.choices.see(selected[0])
+
     def select(self,event=None):
         if not self.choices.curselection():return
         used,groups,_=self.results[self.choices.curselection()[0]]
@@ -252,20 +408,22 @@ class Helper:
             if old[k]:
                 old[k]-=1
                 continue
-            self.tiles.insert('end',' [ ')
-            for t in g:self.tiles.insert('end',t+' ',t[0])
-            self.tiles.insert('end',']  ')
+            self.tiles.insert('end','  ')
+            for t in g:
+                self.tiles.insert('end',' '+t+' ',t[0])
+                self.tiles.insert('end',' ')
+            self.tiles.insert('end','  ')
         self.tiles.config(state='disabled')
         self.mark(0)
         self.refresh_guide()
     def mark(self,n):
-        self.next_line.config(fg=mint,text=('다음  ·  '+self.steps[n][0] if n<len(self.steps) else '모든 이동 완료' if self.steps else '추천 대기 중'))
+        self.next_line.config(fg=GOLD,text=('다음  ·  '+self.steps[n][0] if n<len(self.steps) else '모든 이동 완료' if self.steps else '추천 대기 중'))
         self.done=n
         if n>=len(self.steps):self.guide.hide()
         self.tasks.delete(0,'end')
         for i,(text,_) in enumerate(self.steps):
             self.tasks.insert('end',(' ☑  ' if i<n else ' ☐  ')+text)
-            self.tasks.itemconfigure(i,fg=mint if i<n else navy,bg='#d1f5e9' if i==n else 'white')
+            self.tasks.itemconfigure(i,fg=MUTED if i<n else TILE if i==n else INK,bg=ACTIVE if i==n else BG)
         self.count.config(text=f'이동 순서   {n} / {len(self.steps)}')
         if self.steps:
             self.tasks.selection_clear(0,'end')
@@ -282,10 +440,10 @@ class Helper:
         if self.live.get():self.image_mode=False
         self.mine=self.pending=self.last=self.candidate=None
         self.origin=None
-        self.banner.config(text='게임 연결 대기' if self.live.get() else '자동 감지 끔',bg=paper,fg=navy)
+        self.banner.config(text='게임 연결 대기' if self.live.get() else '자동 감지 끔',bg=BG,fg=INK)
 
     def track(self,h,b):
-        if not self.auto.get():return
+        if not (self.auto.get() and (self.sequence.get() or self.arrows.get())):return
         for i in range(len(self.steps)-1,self.done-1,-1):
             left,expected=self.steps[i][1]
             if key(b)==expected and Counter(h)==self.rest+left:
@@ -314,10 +472,10 @@ class Helper:
         else:
             self.pending=None
         if self.mine is None:
-            self.banner.config(text='턴 확인 중',fg=navy,bg=paper)
+            self.banner.config(text='턴 확인 중',fg=INK,bg=BG)
             return
         self.banner.config(text='  내 차례입니다  ' if self.mine else '상대 턴 · 대기 중',
-                           bg=mint if self.mine else paper,fg='white' if self.mine else navy)
+                           bg=GOLD if self.mine else BG,fg=BG if self.mine else INK)
         if not self.mine:
             self.status.config(text="내 차례가 되면 자동으로 분석합니다.")
             return
@@ -365,7 +523,7 @@ class Helper:
 
     def show_instruction(self,rect,reason=''):
         title,detail=describe(self.steps.moves[self.done])
-        self.next_line.config(text=title,fg=mint)
+        self.next_line.config(text=title,fg=GOLD)
         self.note.config(text=reason or detail)
         self.guide.notice(rect,self.step_label(),title,reason or detail)
 
@@ -414,7 +572,7 @@ class Helper:
                 self.mark(n)
                 move=start
         title,detail=describe(move)
-        self.next_line.config(text=title,fg=mint)
+        self.next_line.config(text=title,fg=GOLD)
         self.note.config(text=detail)
         if not self.guide.show(img,rect,layout,b,move,self.step_label()):
             self.guide.notice(rect,self.step_label(),title,'정확한 위치 확인 중 · '+detail)
@@ -435,7 +593,7 @@ class Helper:
                 self.draw_move(img,rect,layout)
             else:
                 self.guide.hide()
-                if not self.image_mode and self.auto.get() and self.done<len(self.steps):
+                if self.sequence.get() and not self.image_mode and self.auto.get() and self.done<len(self.steps):
                     self.track(*desktop(True))
         except Exception as e:
             if rect and self.guiding() and win.GetForegroundWindow() in (rect[4],win.GetAncestor(self.root.winfo_id(),2)):
@@ -444,11 +602,12 @@ class Helper:
                 self.guide_rect=None
                 self.guide.hide()
             self.pending=self.candidate=None
-            self.banner.config(text='화면 확인 대기',fg=navy,bg=paper)
+            self.banner.config(text='화면 확인 대기',fg=INK,bg=BG)
             self.status.config(text=str(e)[:46])
         finally:self.root.after(200 if self.guiding() else 500,self.watch)
 
 if __name__=='__main__':
+    ct.windll.shell32.SetCurrentProcessExplicitAppUserModelID('GooroomStudio.Hansu')
     root=tk.Tk()
     helper=Helper(root)
     import sys

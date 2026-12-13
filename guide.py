@@ -72,13 +72,34 @@ def locate(layout,board,move,w,h):
     if distances:pitch=median(distances)
     def free(x,y,ignore=None):
         if not (.155*w<x<.866*w and .065*h<y<.73*h-pitch*.65):return False
-        return not any(abs(center(p)[1]-y)<pitch*1.35 and abs(center(p)[0]-x)<pitch*1.54
-                       for p in placed if p[0]!=ignore)
+        for p in placed:
+            if p[0]==ignore:continue
+            px,py=center(p)
+            # Allow minor detection jitter on both edges of a face.
+            span=(pitch+p[4]*1.10)/2
+            if abs(py-y)<span*1.32 and abs(px-x)<span*(.86 if ignore is not None else 1.54):
+                return False
+        return True
     if target:
         ti=find(target)
         if ti is None or not rows[ti]:return
-        x,y=center(rows[ti][0 if left else -1])
-        x+=-pitch if left else pitch
+        row=rows[ti]
+        anchor=row[0 if left else -1]
+        x,y=center(anchor)
+        sign=-1 if left else 1
+        # Use the target row's measured spacing, independent of rack scaling.
+        local=[center(v)[0]-center(u)[0] for u,v in zip(row,row[1:])]
+        face=median(p[4] for p in row)*1.10
+        if local:pitch=median(local)
+        if not .8*face<=pitch<=1.2*face:pitch=face
+        # A single irregular gap is best targeted at its actual midpoint.
+        offsets=[sign*(center(p)[0]-x) for p in placed if p[0]!=ti
+                 and abs(center(p)[1]-y)<pitch*.62 and sign*(center(p)[0]-x)>0]
+        gap=min(offsets,default=float('inf'))
+        if 1.72*pitch<=gap<=2.24*pitch:
+            x+=sign*gap/2
+        else:
+            x+=sign*pitch
         if not free(x,y,ti):return
         if len({v[1:] for v in (*target,tile) if v!='★'})==1 and len(target)==1:
             if not all(free(x+(-1 if left else 1)*pitch*k,y,ti) for k in range(1,space-1)):return
