@@ -25,9 +25,10 @@ def adjusted(move,layout,board,w,h):
     if not target:return move
     actual=next((g for g in board if sorted(g)==sorted(target)),target)
     if len({v[1:] for v in (*actual,t) if v!='★'})==1:
-        for side in (left,not left):
-            trial=(t,source,actual,side,space)
-            if locate(layout,board,trial,w,h):return trial
+        for split in (False,True):
+            for side in (left,not left):
+                trial=(t,source,actual,side,space)
+                if locate(layout,board,trial,w,h,allow_split=split):return trial
     if actual!=target and len({v[1:] for v in (*target,t) if v!='★'})==1:
         return (t,source,actual,left,space)
     return move
@@ -55,7 +56,7 @@ def repair(hand,board,expected,move):
                 return '',(t,g,target,left,space)
     return '배치가 달라졌어요 · 이동을 잠시 멈추세요',None
 
-def locate(layout,board,move,w,h):
+def locate(layout,board,move,w,h,allow_split=True):
     tile,source,target,left,space=move
     rows=[[p for p in layout if p[0]==i] for i in range(len(board))]
     def find(g):
@@ -102,7 +103,13 @@ def locate(layout,board,move,w,h):
             x+=sign*pitch
         if not free(x,y,ti):return
         if len({v[1:] for v in (*target,tile) if v!='★'})==1 and len(target)==1:
-            if not all(free(x+(-1 if left else 1)*pitch*k,y,ti) for k in range(1,space-1)):return
+            # A set can grow on both sides of a lone tile.
+            room=0
+            for direction in ((sign,-sign) if allow_split else (sign,)):
+                for k in range(2 if direction==sign else 1,space):
+                    if not free(center(anchor)[0]+direction*pitch*k,y,ti):break
+                    room+=1
+            if room<space-2:return
     else:
         # Align empty slots to the existing board grid, leaving a gap between groups.
         ax,ay=center(placed[0]) if placed else (w*.5,h*.46)

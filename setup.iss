@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=GooroomStudio.Hansu
 AppName=한 수 - 루미큐브 도우미
-AppVersion=0.1.6
+AppVersion=0.1.7
 SetupIconFile=hansu.ico
 AppPublisher=Gooroom Studio
 AppPublisherURL=https://gooroomstudio.com/

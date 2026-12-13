@@ -44,7 +44,7 @@ def key(groups):
 def solve(hand, board, opening=False, seconds=2, credit=0):
     old = flat(board)
     total = old + Counter(hand)
-    if any(v>2 for v in total.values()): raise ValueError('같은 타일이 3장 이상입니다. 입력을 확인하세요.')
+    if any(v>2 for v in total.values()): raise ValueError('같은 타일이 3장 이상입니다. 화면을 다시 읽어 주세요.')
     for g in board:
         if not any(len(p)==len(g) for p,_ in candidates(Counter(g))):
             raise ValueError('보드 묶음 확인 → '+' '.join(g))
@@ -94,7 +94,42 @@ def solve(hand, board, opening=False, seconds=2, credit=0):
                     groups=list(board)
                     groups[j]=g
                     results[key(groups)]=(extra,groups,1)
-    try:visit(pool,need,[],0,0)
+    # With one rack tile, every tile must be covered. Track legal groups
+    # as bits and branch on the tile with the fewest remaining choices.
+    def last_tile():
+        masks={t:sum(1<<i for i in ids) for t,ids in index.items()}
+        doubles=sum(1<<i for i,(g,_) in enumerate(options) if g.count('★')==2)
+        dead=set()
+        def cover(left,legal,path):
+            if monotonic()>end or len(results)>=1500:raise TimeoutError
+            if not left:
+                groups=[options[i][0] for i in path]
+                k=key(groups)
+                results[k]=(rack,groups,len(board)-sum((Counter(key(board)) & Counter(k)).values()))
+                return True
+            state=frozenset(left.items())
+            if state in dead:return False
+            choices=min((legal & masks.get(t,0) for t in left),key=int.bit_count)
+            found=False
+            while choices:
+                bit=choices & -choices
+                choices-=bit
+                i=bit.bit_length()-1
+                rest=left.copy()
+                allowed=legal
+                for t in options[i][0]:
+                    rest[t]-=1
+                    if not rest[t]:
+                        del rest[t]
+                        allowed &= ~masks[t]
+                    elif t=='★':allowed &= ~doubles
+                if cover(rest,allowed,path+[i]):found=True
+            if not found:dead.add(state)
+            return found
+        cover(pool,(1<<len(options))-1,[])
+    try:
+        if len(hand)==1 and not opening:last_tile()
+        else:visit(pool,need,[],0,0)
     except TimeoutError: partial=True
     return sorted(results.values(),key=lambda r:(-sum(r[0].values()),r[2])),partial
 
@@ -274,6 +309,9 @@ def direct_plan(board,goals,src,dst):
     for i,g in enumerate(src):
         for k,h in enumerate(dst):
             if not set(g).intersection(h):continue
+            if sets[k] and Counter(g)<=Counter(h):
+                matches.append((-len(g),i,k,0,0))
+                continue
             best=0
             for start,t in enumerate(g):
                 if t not in h:continue
@@ -286,7 +324,7 @@ def direct_plan(board,goals,src,dst):
                         matches.append((-length,i,k,start,pos))
     reserved={}
     owner={}
-    for neg,i,k,start,pos in sorted(matches):
+    for neg,i,k,start,pos in sorted(matches,key=lambda m:(m[0],m[1],len(dst[m[2]]),m[2:])):
         if i in reserved or k in owner:continue
         reserved[i]=[start,start-neg]
         owner[k]=i
@@ -300,11 +338,17 @@ def direct_plan(board,goals,src,dst):
     steps=Steps()
     while True:
         options=[]
+        blocked=[]
         for k,h in enumerate(wanted):
             i=owner[k]
             lo,hi=reserved[i]
             keep=lines[i][lo:hi]
             if len(keep)==len(h):continue
+            # Expose a single anchor before using it to start another group.
+            if len(keep)==1 and len(lines[i])>1:
+                if (lo==0 or hi==len(lines[i])) and (sets[k] or h[:1]==keep):
+                    blocked.append((k,i,lo,keep))
+                continue
             if not keep:
                 choices=[(t,False) for t in (h if sets[k] else h[:1])]
             elif sets[k]:
@@ -323,6 +367,20 @@ def direct_plan(board,goals,src,dst):
                     if a and g[0]==t:options.append((not keep,0,len(lines[i])-len(keep),k,i,j,0,t,left))
                     elif b<len(g) and g[-1]==t:options.append((not keep,0,len(lines[i])-len(keep),k,i,j,-1,t,left))
                 if rack[t]:options.append((not keep,1,len(lines[i])-len(keep),k,i,-1,0,t,left))
+        if not options and blocked:
+            # Break a cycle by starting a final row with an exposed anchor.
+            k,i,lo,keep=min(blocked)
+            source=lines[i]
+            lines[i]=source[:lo]+source[lo+1:]
+            del reserved[i]
+            owner[k]=len(lines)
+            reserved[len(lines)]=[0,1]
+            lines.append(keep)
+            t=keep[0]
+            size=len(dst[k])
+            steps.moves.append((t,source,(),False,size))
+            steps.append((f'보드 {t} → 새 줄 시작 · {size}칸 확보',(+rack,key(stable+[g for g in lines if g]))))
+            continue
         if not options:break
         _,is_hand,_,k,i,j,end,t,left=min(options)
         source=() if is_hand else lines[j]

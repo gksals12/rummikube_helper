@@ -103,11 +103,7 @@ class ScreenTest(unittest.TestCase):
             for (w,h),(x,y) in zip(small,large):
                 self.assertGreater(x,w)
                 self.assertGreater(y,h+200)
-            for editing in (True,False):
-                ui.editing.set(editing)
-                ui.expand()
-                sizes()
-                self.assertEqual(root.winfo_height(),1100)
+            self.assertFalse(hasattr(ui,'editor'))
             self.assertEqual(sizes(),large)
         finally:root.destroy()
 
@@ -160,3 +156,54 @@ class ScreenTest(unittest.TestCase):
                 ui.image_mode=True
                 self.assertFalse(ui.guiding())
         finally:root.destroy()
+
+class DetachedTileTests(unittest.TestCase):
+    def test_expose_and_recover(self):
+        from solver import plan, Counter, key
+        from types import SimpleNamespace
+        board=list(map(parse,['검11 검12 검13','주9 주10 J 주12 주13','빨11 파11 주11','파12 빨12 주12']))
+        goals=list(map(parse,['검13 주13 빨13','주9 주10 J 주12','빨11 파11 주11 검11','파12 빨12 주12 검12']))
+        steps=plan(board,goals)
+        self.assertFalse(any(m[0]=='주13' and m[2]==board[0] for m in steps.moves))
+        h=parse('빨13')
+        b=[board[0],board[1][:-1],('주13',),*board[2:]]
+        on=SimpleNamespace(get=lambda:True)
+        ui=SimpleNamespace(auto=on,sequence=on,steps=steps,done=0,goals=goals,h=h,b=board,rest=Counter())
+        ui.mark=lambda i:setattr(ui,'done',i)
+        app.Helper.track(ui,h,b[:-1])
+        self.assertEqual(ui.done,0)
+        app.Helper.track(ui,h,b)
+        self.assertEqual(ui.done,1)
+        self.assertEqual(ui.steps[0][1],(Counter(h),key(b)))
+        self.assertEqual(ui.steps[-1][1],(Counter(),key(goals)))
+
+    def test_space_on_both_sides(self):
+        from guide import locate
+        b=list(map(parse,['검11 검12 검13','주13','주7 검7 빨7','파13 빨13 주13 검13']))
+        layout=[(i,t,[655,981,1143,1143][i]+81*j,304 if i<3 else 552,74)
+                for i,g in enumerate(b) for j,t in enumerate(g)]
+        move=('검13',b[3],b[1],False,3)
+        self.assertEqual(locate(layout,b,move,1684,940)[1][0],1099)
+
+
+class DrawAdviceTest(unittest.TestCase):
+    def test_draw_and_errors(self):
+        root=app.tk.Tk()
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        ui=app.Helper(root)
+        ui.load(('?',),[])
+        self.assertIn('인식 실패',ui.title['text'])
+        self.assertFalse(hasattr(ui,'editor'))
+        ui.load(('주3',),[])
+        self.assertIn('한 장 뽑기',ui.title['text'])
+        with patch('app.solve',return_value=([],True)):
+            ui.calculate()
+            self.assertIn('한 장 뽑기',ui.next_line['text'])
+            self.assertIn('찾은 조합',ui.title['text'])
+            ui.origin=(app.Counter(parse('검1 검2 검3 주3')),())
+            ui.load(('주3',),[parse('검1 검2 검3')])
+            self.assertIn('30점 미달',ui.next_line['text'])
+            ui.opening.set(False)
+            ui.calculate()
+            self.assertIn('턴을 마치세요',ui.next_line['text'])
